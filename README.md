@@ -7,8 +7,8 @@ No build step, no server, no accounts. Plain HTML/CSS/JS that GitHub Pages serve
 ## Features
 
 - **Morning weigh-in**: a quick card at the top of Today for this morning's body weight (kg). It shows the change since your last weigh-in.
-- **Today**: today's workout (Mon / Tue / Thu / Sat, rest days in between). Tap a set to check it off. Type the weight you used next to each exercise. The card shows last time, your record and your goal, and beating your record pops a 🏆. The week strip shows what you've completed this week, and you can tap any day to see that workout (or do it today instead).
-- **Rest-day bonus**: on a rest day, tap **Don't feel like resting? Get a workout** and the app picks one: Legs, Core, Legs + Core Express or Upper Back + Traps. It only picks workouts that don't hit yesterday's or tomorrow's muscles (so no back work before Thursday's pull-ups), favours the one you've done least recently, and says why it chose it. **Something else** swaps it, and **Rest instead** goes back to resting. The bonus workouts live in `js/plan.js` (`BONUS_WORKOUTS`).
+- **Today**: today's workout (Mon / Wed / Thu / Sat; Tue, Fri and Sun are rest days). Tap a set to check it off. Type the weight you used next to each exercise. The card shows last time, your record and your goal, and beating your record pops a 🏆. The week strip shows what you've completed this week, and you can tap any day to see that workout (or do it today instead).
+- **Rest-day bonus**: on a rest day, tap **Don't feel like resting? Get a workout** and the app picks one: Legs, Core, Legs + Core Express or Upper Back + Traps. It only picks workouts that don't hit yesterday's or tomorrow's muscles (so no back work the day after Thursday's pull-ups), favours the one you've done least recently, and says why it chose it. **Something else** swaps it, and **Rest instead** goes back to resting. The bonus workouts live in `js/plan.js` (`BONUS_WORKOUTS`).
 - **Pull-ups and dips**: type only the **extra** weight (leave it empty or 0 for none). The app adds your body weight from the morning weigh-in and shows the total.
 - **Streak** 🔥: days in a row on plan. Rest days count automatically; a workout day counts once at least half its sets are done. It's shown at the top of Today, along with how many sets are left to keep it.
 - **Progress photos**: once all sets are done, the app asks for 3 poses chosen for that day's muscles (e.g. Arms → front double biceps, side triceps, back double biceps). The camera screen has:
@@ -67,6 +67,14 @@ Everything stays **on your phone**. Photos are in IndexedDB, and set check-offs,
 ## Change the plan
 
 Everything about the plan is in [`js/plan.js`](js/plan.js): days, exercises, sets/reps, and which poses get photographed after each workout. Edit it on GitHub, commit, and the app picks up the change on the next launch or two. The service worker refreshes its cache in the background.
+
+Small tweaks (reps, a different weight range) can be edited in place. For a real change (new exercises, different days), keep your history right by starting a new version of the plan instead:
+
+1. Move the current `WORKOUTS` into `PAST_PLANS` (newest first), with `until` set to the last day you followed it.
+2. Write the new `WORKOUTS` with **new workout ids** (e.g. `mon-v3`). Keep exercise ids the same for the same movement, so "last weight" and records carry over.
+3. Set `PLAN_START` to the new plan's first day.
+
+Old days in the heatmap, streak and stats keep the workout that was planned for them, and exercises you dropped stay under Stats → Exercises (marked *Old plan*) as long as they have logged weights.
 
 The poses (names, how-to cues, guide figures) are in [`js/poses.js`](js/poses.js).
 

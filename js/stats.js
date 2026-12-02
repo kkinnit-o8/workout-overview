@@ -1,6 +1,6 @@
 // Stats tab: streak, GitHub-style activity heatmap, body weight, and exercises.
 
-import { WORKOUTS, ALL_WORKOUTS, workoutById, workoutForWeekday } from './plan.js';
+import { WORKOUTS, ALL_WORKOUTS, workoutById, workoutOn, isWorkoutDate } from './plan.js';
 import * as store from './store.js';
 import { listPhotos } from './db.js';
 import { esc, icon, formatDate } from './ui.js';
@@ -30,7 +30,7 @@ export async function renderStats(container, opts = {}) {
     el.dataset.bound = '1';
   }
 
-  days = store.trainingDays(ALL_WORKOUTS);
+  days = store.trainingDays(ALL_WORKOUTS, isWorkoutDate);
   photoCounts = {};
   for (const p of await listPhotos()) photoCounts[p.date] = (photoCounts[p.date] || 0) + 1;
 
@@ -65,7 +65,7 @@ export async function renderStats(container, opts = {}) {
 
 function streakHTML() {
   const s = days.streak();
-  const todays = workoutForWeekday(store.parseDateKey(days.today).getDay());
+  const todays = workoutOn(days.today);
   let status;
   if (!days.start) status = 'Finish your first workout to start a streak.';
   else if (s.pendingToday) status = `Do at least half of today's ${esc(todays?.title || 'workout')} to make it ${s.current + 1}.`;
@@ -121,7 +121,7 @@ function trainingDaysLastYear() {
 function describeDay(date) {
   const day = formatDate(store.parseDateKey(date), { weekday: 'short', day: 'numeric', month: 'short' });
   const st = days.state(date);
-  const planned = workoutForWeekday(store.parseDateKey(date).getDay());
+  const planned = workoutOn(date);
   const bits = (days.activity[date] || []).map((p) => {
     const w = workoutById(p.id);
     return `${w?.bonus ? 'Bonus ' : ''}${w?.title || p.id}: ${p.done}/${p.total} sets`;

@@ -1,4 +1,4 @@
-import { ALL_WORKOUTS, REST_DAY_POSES, DAY_NAMES, workoutForWeekday, workoutById } from './plan.js';
+import { ALL_WORKOUTS, REST_DAY_POSES, DAY_NAMES, workoutOn, isWorkoutDate, workoutById } from './plan.js';
 import { POSES } from './poses.js';
 import * as store from './store.js';
 import { listPhotos, thumbUrl } from './db.js';
@@ -21,7 +21,7 @@ const views = {
 
 const state = {
   date: store.dateKey(),
-  weekday: new Date().getDay(), // which plan day is shown on the Today tab
+  view: store.dateKey(), // which day's plan is shown on the Today tab
 };
 
 // --- Tabs ------------------------------------------------------------------
@@ -70,10 +70,12 @@ function weekDates() {
   });
 }
 
-function nextWorkout(fromWeekday) {
+// The next planned workout after `fromDate`: { date, workout }.
+function nextWorkout(fromDate) {
   for (let i = 1; i <= 7; i++) {
-    const w = workoutForWeekday((fromWeekday + i) % 7);
-    if (w) return w;
+    const date = store.addDays(fromDate, i);
+    const workout = workoutOn(date);
+    if (workout) return { date, workout };
   }
   return null;
 }
@@ -81,9 +83,9 @@ function nextWorkout(fromWeekday) {
 // The workout on screen: the plan day being viewed, or today's rest-day bonus
 // workout if you swapped the rest day for one.
 function shownWorkout() {
-  const planned = workoutForWeekday(state.weekday);
+  const planned = workoutOn(state.view);
   if (planned) return planned;
-  if (state.weekday !== store.parseDateKey(state.date).getDay()) return null;
+  if (state.view !== state.date) return null;
   const bonusId = store.getBonus(state.date);
   return bonusId ? workoutById(bonusId) : null;
 }
@@ -93,21 +95,23 @@ async function renderToday() {
   const now = store.parseDateKey(state.date);
   const todayWeekday = now.getDay();
   const workout = shownWorkout();
-  const isOtherDay = state.weekday !== todayWeekday;
+  const isOtherDay = state.view !== state.date;
+  const viewWeekday = store.parseDateKey(state.view).getDay();
 
   const strip = weekDates()
     .map((d) => {
       const wd = d.getDay();
-      const w = workoutForWeekday(wd);
-      const status = store.dayStatus(store.dateKey(d), ALL_WORKOUTS);
+      const key = store.dateKey(d);
+      const w = workoutOn(key);
+      const status = store.dayStatus(key, ALL_WORKOUTS);
       const cls = [
         'day',
         w ? 'has-workout' : 'rest',
         wd === todayWeekday ? 'today' : '',
-        wd === state.weekday ? 'selected' : '',
+        key === state.view ? 'selected' : '',
         status ? `status-${status}` : '',
       ].join(' ');
-      return `<button class="${cls}" data-weekday="${wd}" aria-label="${DAY_NAMES[wd]}${w ? `: ${esc(w.title)}` : ': rest'}">
+      return `<button class="${cls}" data-view="${key}" aria-label="${DAY_NAMES[wd]}${w ? `: ${esc(w.title)}` : ': rest'}">
         <span class="day-letter">${DAY_NAMES[wd].slice(0, 3)}</span>
         <span class="day-date">${d.getDate()}</span>
         <span class="day-dot"></span>
@@ -132,12 +136,12 @@ async function renderToday() {
     ${
       isOtherDay
         ? `<div class="note">
-            <span>Showing <strong>${DAY_NAMES[state.weekday]}</strong>${workout ? ' — sets you check are logged for today.' : '.'}</span>
+            <span>Showing <strong>${DAY_NAMES[viewWeekday]}</strong>${workout ? ' — sets you check are logged for today.' : '.'}</span>
             <button class="link-btn" data-action="back-today">Back to today</button>
           </div>`
         : ''
     }
-    <div class="today-body">${workout ? workoutHTML(workout) : restHTML(state.weekday)}</div>
+    <div class="today-body">${workout ? workoutHTML(workout) : restHTML(state.view)}</div>
   `;
 
   renderPhotoCard(workout);
@@ -150,7 +154,7 @@ async function renderToday() {
 const MILESTONES = [7, 14, 21, 30, 50, 75, 100, 150, 200, 250, 300, 365];
 
 function renderStreak() {
-  const s = store.trainingDays(ALL_WORKOUTS).streak();
+  const s = store.trainingDays(ALL_WORKOUTS, isWorkoutDate).streak();
   const chip = views.today.querySelector('#streak-chip');
   if (chip) {
     chip.className = `streak-chip ${s.pendingToday ? 'pending' : ''}`;
@@ -160,7 +164,7 @@ function renderStreak() {
   const line = views.today.querySelector('#streak-line');
   if (line) {
     const workout = shownWorkout();
-    const todayIsWorkout = !!workoutForWeekday(store.parseDateKey(state.date).getDay());
+    const todayIsWorkout = isWorkoutDate(state.date);
     if (!todayIsWorkout && workout?.bonus) {
       line.innerHTML = `${icon('flame')}<span>Rest day already counts for your <strong>${s.current}-day streak</strong> — this one's a bonus.</span>`;
     } else if (!todayIsWorkout) {
@@ -273,9 +277,9 @@ function bonusBannerHTML(workout) {
   </div>`;
 }
 
-function restHTML(weekday) {
-  const next = nextWorkout(weekday);
-  const isToday = weekday === store.parseDateKey(state.date).getDay();
+function restHTML(date) {
+  const next = nextWorkout(date);
+  const isToday = date === state.date;
   return `
     <div class="rest-card">
       <div class="rest-icon">${icon('moon')}</div>
@@ -289,9 +293,9 @@ function restHTML(weekday) {
       }
       ${
         next
-          ? `<button class="next-up" data-weekday="${next.weekday}">
-              <span class="eyebrow">Next up · ${DAY_NAMES[next.weekday]}</span>
-              <strong>${esc(next.title)}</strong>
+          ? `<button class="next-up" data-view="${next.date}">
+              <span class="eyebrow">Next up · ${DAY_NAMES[next.workout.weekday]}</span>
+              <strong>${esc(next.workout.title)}</strong>
               ${icon('right')}
             </button>`
           : ''
@@ -530,9 +534,9 @@ views.today.addEventListener('click', (e) => {
     toggleSet(set);
     return;
   }
-  const day = e.target.closest('[data-weekday]');
+  const day = e.target.closest('[data-view]');
   if (day) {
-    state.weekday = Number(day.dataset.weekday);
+    state.view = day.dataset.view;
     renderToday();
     return;
   }
@@ -544,7 +548,7 @@ views.today.addEventListener('click', (e) => {
   else if (action === 'bonus-swap') swapBonus();
   else if (action === 'bonus-cancel') cancelBonus();
   else if (action === 'back-today') {
-    state.weekday = store.parseDateKey(state.date).getDay();
+    state.view = state.date;
     renderToday();
   } else if (action === 'dismiss-tip') {
     store.updateSettings({ hideInstallTip: true });
@@ -622,7 +626,7 @@ document.addEventListener('visibilitychange', () => {
   const today = store.dateKey();
   if (today !== state.date) {
     state.date = today;
-    state.weekday = new Date().getDay();
+    state.view = today;
     if (currentTab() === 'today' && !document.body.classList.contains('modal-open')) renderToday();
   }
 });

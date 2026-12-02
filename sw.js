@@ -2,7 +2,7 @@
 // cache in the background, so edits pushed to GitHub show up on the next launch.
 // Also shows the reminder notifications sent by .github/workflows/reminders.yml.
 
-const CACHE = 'workout-v4';
+const CACHE = 'workout-v5';
 const DATA_CACHE = 'workout-data'; // small summary written by the app (js/notify.js)
 const ASSETS = [
   './',

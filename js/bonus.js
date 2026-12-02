@@ -3,12 +3,11 @@
 // the plan days around it still get fresh muscles. Among those, the one you've
 // done least recently (or never) comes first.
 
-import { BONUS_WORKOUTS, workoutForWeekday } from './plan.js';
+import { BONUS_WORKOUTS, workoutOn } from './plan.js';
 import * as store from './store.js';
 
 function neighbours(date) {
-  const wd = store.parseDateKey(date).getDay();
-  return { yesterday: workoutForWeekday((wd + 6) % 7), tomorrow: workoutForWeekday((wd + 1) % 7) };
+  return { yesterday: workoutOn(store.addDays(date, -1)), tomorrow: workoutOn(store.addDays(date, 1)) };
 }
 
 // Date each bonus workout was last done, before `date`.

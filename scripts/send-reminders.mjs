@@ -7,7 +7,7 @@
 //   PUSH_CONFIG='…' REMINDER_MODE=test node scripts/send-reminders.mjs
 
 import webpush from 'web-push';
-import { WORKOUTS, DAY_NAMES, workoutForWeekday } from '../js/plan.js';
+import { WORKOUTS, DAY_NAMES, workoutOn } from '../js/plan.js';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -16,19 +16,30 @@ function workoutSummary(w) {
   return `${w.exercises.length} exercises · ${sets} sets.`;
 }
 
-// Hour (0–23) and weekday (0 = Sunday) right now in `tz`.
+// Hour (0–23), weekday (0 = Sunday) and date (YYYY-MM-DD) right now in `tz`.
 export function localTime(now, tz) {
   const parts = Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: 'numeric', hourCycle: 'h23', weekday: 'short' })
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: 'numeric',
+      hourCycle: 'h23',
+      weekday: 'short',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
       .formatToParts(now)
       .map((p) => [p.type, p.value]),
   );
-  return { hour: Number(parts.hour), weekday: WEEKDAYS.indexOf(parts.weekday) };
+  return { hour: Number(parts.hour), weekday: WEEKDAYS.indexOf(parts.weekday), date: `${parts.year}-${parts.month}-${parts.day}` };
 }
 
-// Messages due at this hour. "[...]" parts only show when the app knows your streak.
-export function dueMessages(reminders = {}, weekday, hour) {
-  const today = workoutForWeekday(weekday);
+// Messages due at this hour on `date` (local YYYY-MM-DD). "[...]" parts only
+// show when the app knows your streak.
+export function dueMessages(reminders = {}, date, hour) {
+  const today = workoutOn(date);
+  const [y, m, d] = date.split('-').map(Number);
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   const out = [];
   if (reminders.weighIn === hour) {
     out.push({
@@ -75,11 +86,11 @@ async function main() {
   const config = JSON.parse(raw);
   webpush.setVapidDetails(config.subject, config.vapid.publicKey, config.vapid.privateKey);
 
-  const { hour, weekday } = localTime(new Date(), config.tz || 'UTC');
+  const { hour, weekday, date } = localTime(new Date(), config.tz || 'UTC');
   const messages =
     process.env.REMINDER_MODE === 'test'
       ? [{ type: 'test', title: '✅ Reminders work', body: 'This test came from GitHub Actions. You’re all set.' }]
-      : dueMessages(config.reminders, weekday, hour);
+      : dueMessages(config.reminders, date, hour);
 
   console.log(`${config.tz} ${DAY_NAMES[weekday]} ${hour}:00 → ${messages.length ? messages.map((m) => m.type).join(', ') : 'nothing due'}`);
   for (const msg of messages) {

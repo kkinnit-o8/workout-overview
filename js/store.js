@@ -137,12 +137,11 @@ export const STREAK_SHARE = 0.5;
 //   'missed'  planned workout day that passed without enough sets
 //   'pending' today is a workout day that isn't done yet
 //   'none'    before you started tracking
-export function trainingDays(workouts) {
+// isWorkoutDay(date): whether the plan in force on that date had a workout then.
+export function trainingDays(workouts, isWorkoutDay) {
   const activity = activityByDate(workouts);
   const start = Object.keys(activity).sort()[0] || null;
   const today = dateKey();
-  const plannedDays = new Set(workouts.filter((w) => w.weekday != null).map((w) => w.weekday));
-  const isWorkoutDay = (date) => plannedDays.has(parseDateKey(date).getDay());
 
   function state(date) {
     const parts = activity[date];
